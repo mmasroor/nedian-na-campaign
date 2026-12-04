@@ -1,0 +1,17 @@
+name = "masroor-stats"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# Sites allowed to send events / read stats from a browser
+ALLOWED_ORIGINS = "https://masroor.info,https://www.masroor.info,https://mmasroor.github.io"
+# Time zone used for "per day" and "hour of day" reporting
+TIMEZONE = "America/New_York"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "masroor_stats"
+database_id = "__D1_DATABASE_ID__"   # filled in automatically by the deploy workflow
+
+# Secret (not in this file): STATS_KEY — the password for stats.html

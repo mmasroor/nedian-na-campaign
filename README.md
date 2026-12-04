@@ -9,8 +9,12 @@ Campaign flyer page for Chairman, NEDIAN-NA (2027–2028), served with GitHub Pa
 
 To update the flyer: replace `flyer.png` / `flyer.jpg` and commit.
 
-## Analytics
-- `index.html` loads GoatCounter (invisible) and tags the Call / Email / Download buttons and flyer image as click events.
-- `stats.html` (not linked from the main page, `noindex`) shows visits, clicks, click-through rate, daily chart, country and region, referrers, UTM campaigns, devices, browsers, OS and languages.
-- It asks for a GoatCounter API key, which is kept only in the viewer's browser and never committed to this repo.
-- Site code is set in two places: `data-goatcounter` in `index.html` and `GC_CODE` in `stats.html` (currently `masroor`).
+## Analytics (self-hosted, no third-party trackers)
+- `track.js` – invisible tracker on `index.html`: page views, clicks on any `data-track="..."` element, time on page.
+- `worker/` – Cloudflare Worker + D1 database that stores events (location from Cloudflare's edge, no IPs stored) and serves `/stats`.
+- `stats.html` – private dashboard (password = `STATS_KEY`), not linked from the site, `noindex`.
+- `config.js` – Worker address, written automatically by `.github/workflows/deploy-stats.yml`.
+
+Deploy needs three repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STATS_KEY`.
+Track a new button: add `data-track="click-something"` to it.
+Track where a shared link came from: add `?utm_source=whatsapp&utm_campaign=chairman-2027`.
