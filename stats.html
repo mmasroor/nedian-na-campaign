@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Campaign Stats – masroor.info</title>
+<style>
+  :root{--bg:#0b0b2e;--card:#15154a;--line:#2a2a6e;--txt:#f3f3ff;--mut:#a9a9d6;--acc:#ff9a1f;--acc2:#7b5cff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+  .wrap{max-width:1100px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+  h1{font-size:22px} h1 span{color:var(--acc)}
+  h2{font-size:15px;margin-bottom:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  select,button,input{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--txt);padding:8px 12px}
+  button{cursor:pointer} button.primary{background:var(--acc);color:#1a1240;border:none;font-weight:700}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .tile .v{font-size:30px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .tile .l{font-size:13px;color:var(--mut)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin:8px 0;font-size:14px}
+  .row .n{color:var(--mut);font-variant-numeric:tabular-nums}
+  .bar{grid-column:1/-1;height:6px;background:#22225c;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+  .chart{display:flex;align-items:flex-end;gap:3px;height:160px;padding-top:8px}
+  .chart div{flex:1;background:linear-gradient(0deg,var(--acc2),var(--acc));border-radius:3px 3px 0 0;min-height:2px;position:relative}
+  .chart div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000;padding:4px 6px;border-radius:4px;font-size:12px;white-space:nowrap;margin-bottom:4px}
+  .axis{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px}
+  .muted{color:var(--mut);font-size:13px}
+  #login{max-width:520px;margin:60px auto}
+  #login input{width:100%;margin:12px 0}
+  .err{color:#ff7b7b;margin-top:10px;font-size:14px}
+  .hidden{display:none}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Sign-in: the API key stays in this browser only; it is never stored in the website code -->
+  <section id="login" class="card">
+    <h1>Campaign <span>Stats</span></h1>
+    <p class="muted" style="margin-top:8px">Paste your GoatCounter API key to view visitor and click statistics. It's saved only in this browser.</p>
+    <input id="tokenInput" type="password" placeholder="GoatCounter API key" autocomplete="off">
+    <button class="primary" id="saveToken">View stats</button>
+    <div id="loginErr" class="err"></div>
+  </section>
+
+  <section id="dash" class="hidden">
+    <header>
+      <h1>masroor.info · Campaign <span>Stats</span></h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="range">
+          <option value="1">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="365">Last 12 months</option>
+        </select>
+        <button id="refresh">Refresh</button>
+        <button id="signout">Sign out</button>
+      </div>
+    </header>
+
+    <div class="tiles">
+      <div class="tile"><div class="l">Page visits</div><div class="v" id="tVisits">–</div></div>
+      <div class="tile"><div class="l">Button clicks (total)</div><div class="v" id="tClicks">–</div></div>
+      <div class="tile"><div class="l">Click-through rate</div><div class="v" id="tCtr">–</div></div>
+      <div class="tile"><div class="l">Countries reached</div><div class="v" id="tCountries">–</div></div>
+      <div class="tile"><div class="l">Avg visits / day</div><div class="v" id="tAvg">–</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Visits per day</h2>
+      <div class="chart" id="chart"></div>
+      <div class="axis"><span id="axStart"></span><span id="axEnd"></span></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2>Clicks by button</h2><div id="clicks"></div></div>
+      <div class="card"><h2>Locations (country)</h2><div id="locations"></div></div>
+      <div class="card"><h2>Locations (state / region)</h2><div id="regions"></div></div>
+      <div class="card"><h2>Where visitors came from</h2><div id="refs"></div></div>
+      <div class="card"><h2>Campaign / UTM source</h2><div id="campaigns"></div></div>
+      <div class="card"><h2>Devices (screen size)</h2><div id="sizes"></div></div>
+      <div class="card"><h2>Browsers</h2><div id="browsers"></div></div>
+      <div class="card"><h2>Operating systems</h2><div id="systems"></div></div>
+      <div class="card"><h2>Languages</h2><div id="languages"></div></div>
+    </div>
+    <p class="muted" id="updated"></p>
+  </section>
+</div>
+
+<script>
+// ---- Settings ----
+const GC_CODE = 'masroor';                       // your GoatCounter site code (masroor.goatcounter.com)
+const API = `https://${GC_CODE}.goatcounter.com/api/v0`;
+const KEY = 'gc_stats_token';
+
+const $ = id => document.getElementById(id);
+const fmt = n => (n ?? 0).toLocaleString();
+const store = {
+  get(){ try { return localStorage.getItem(KEY) } catch(e){ return window._tok } },
+  set(v){ try { localStorage.setItem(KEY, v) } catch(e){ window._tok = v } },
+  del(){ try { localStorage.removeItem(KEY) } catch(e){ window._tok = null } }
+};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso = d => d.toISOString().slice(0,10);
+
+async function api(path, params = {}) {
+  const u = new URL(API + path);
+  Object.entries(params).forEach(([k,v]) => u.searchParams.set(k, v));
+  const r = await fetch(u, { headers: { 'Authorization': 'Bearer ' + store.get(), 'Content-Type': 'application/json' } });
+  if (r.status === 401 || r.status === 403) throw new Error('auth');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function list(el, items, labelFn = x => x.name, total) {
+  const box = $(el);
+  if (!items || !items.length) { box.innerHTML = '<p class="muted">No data yet.</p>'; return; }
+  const max = total || Math.max(...items.map(i => i.count || 0)) || 1;
+  box.innerHTML = items.map(i => {
+    const pct = Math.round(100 * (i.count || 0) / max);
+    return `<div class="row"><span>${esc(labelFn(i) || '(unknown)')}</span><span class="n">${fmt(i.count)}</span>
+            <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join('');
+}
+
+async function load() {
+  const days = +$('range').value;
+  const end = new Date(); end.setDate(end.getDate() + 1);
+  const start = new Date(); start.setDate(start.getDate() - (days - 1));
+  const p = { start: iso(start), end: iso(end) };
+
+  const [hits, locs, refs, camps, sizes, brs, sys, langs] = await Promise.all([
+    api('/stats/hits', { ...p, daily: true, limit: 100 }),
+    api('/stats/locations', { ...p, limit: 50 }),
+    api('/stats/toprefs', { ...p, limit: 20 }),
+    api('/stats/campaigns', { ...p, limit: 20 }).catch(() => ({ stats: [] })),
+    api('/stats/sizes', { ...p, limit: 20 }),
+    api('/stats/browsers', { ...p, limit: 20 }),
+    api('/stats/systems', { ...p, limit: 20 }),
+    api('/stats/languages', { ...p, limit: 20 }).catch(() => ({ stats: [] })),
+  ]);
+
+  const all = hits.hits || [];
+  const pages = all.filter(h => !h.event);
+  const events = all.filter(h => h.event);
+  const visits = pages.reduce((s,h) => s + (h.count || 0), 0);
+  const clicks = events.reduce((s,h) => s + (h.count || 0), 0);
+
+  // Daily series (sum all page paths per day)
+  const byDay = {};
+  pages.forEach(h => (h.stats || []).forEach(d => { byDay[d.day] = (byDay[d.day] || 0) + (d.daily || 0); }));
+  const daysList = Object.keys(byDay).sort();
+  const maxDay = Math.max(1, ...daysList.map(d => byDay[d]));
+  $('chart').innerHTML = daysList.map(d =>
+    `<div style="height:${Math.max(1, 100 * byDay[d] / maxDay)}%" data-t="${d}: ${byDay[d]}"></div>`).join('');
+  $('axStart').textContent = daysList[0] || '';
+  $('axEnd').textContent = daysList[daysList.length - 1] || '';
+
+  const locStats = locs.stats || [];
+  $('tVisits').textContent = fmt(visits);
+  $('tClicks').textContent = fmt(clicks);
+  $('tCtr').textContent = visits ? (100 * clicks / visits).toFixed(1) + '%' : '–';
+  $('tCountries').textContent = fmt(locStats.filter(l => l.id).length);
+  $('tAvg').textContent = (visits / days).toFixed(1);
+
+  list('clicks', events.map(e => ({ name: e.title || e.path, count: e.count })));
+  list('locations', locStats);
+  list('refs', (refs.stats || []), r => r.name || '(direct / QR / typed URL)');
+  list('campaigns', camps.stats || []);
+  list('sizes', sizes.stats || []);
+  list('browsers', brs.stats || []);
+  list('systems', sys.stats || []);
+  list('languages', langs.stats || []);
+
+  // Regions: drill into each country (top 5 countries)
+  const regionRows = [];
+  await Promise.all(locStats.filter(l => l.id).slice(0, 5).map(async l => {
+    try {
+      const d = await api('/stats/locations/' + encodeURIComponent(l.id), { ...p, limit: 20 });
+      (d.stats || []).forEach(r => regionRows.push({ name: `${r.name || '(unknown)'}, ${l.name}`, count: r.count }));
+    } catch (e) {}
+  }));
+  regionRows.sort((a,b) => b.count - a.count);
+  list('regions', regionRows.slice(0, 25));
+
+  $('updated').textContent = 'Updated ' + new Date().toLocaleString();
+}
+
+async function start() {
+  if (!store.get()) { $('login').classList.remove('hidden'); $('dash').classList.add('hidden'); return; }
+  $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+  try { await load(); }
+  catch (e) {
+    if (e.message === 'auth') { store.del(); $('loginErr').textContent = 'That API key was rejected. Please check it and try again.'; }
+    else { $('loginErr').textContent = 'Could not load stats (' + e.message + '). Check your connection and try again.'; }
+    $('login').classList.remove('hidden'); $('dash').classList.add('hidden');
+  }
+}
+
+$('saveToken').onclick = () => { const v = $('tokenInput').value.trim(); if (v) { store.set(v); $('loginErr').textContent=''; start(); } };
+$('tokenInput').onkeydown = e => { if (e.key === 'Enter') $('saveToken').click(); };
+$('refresh').onclick = start;
+$('range').onchange = start;
+$('signout').onclick = () => { store.del(); start(); };
+start();
+</script>
+</body>
+</html>
