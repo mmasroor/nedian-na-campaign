@@ -3,6 +3,8 @@
 //   GET  /stats?days=N  aggregated statistics (requires Authorization: Bearer <STATS_KEY>)
 //   GET  /health        simple check
 
+const DEFAULT_ORIGINS = 'https://masroor.info,https://www.masroor.info,https://mmasroor.github.io';
+const DEFAULT_TZ = 'America/New_York';
 const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|skype|headless|lighthouse|pingdom|monitor|curl|wget|python|httpclient|axios|node-fetch/i;
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const TYPES = new Set(['pageview', 'click', 'engage']);
@@ -43,7 +45,7 @@ function json(obj, status, headers) {
 
 function corsHeaders(req, env) {
   const origin = req.headers.get('Origin') || '';
-  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const allowed = (env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).split(',').map(s => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
@@ -123,7 +125,7 @@ async function record(req, env, text) {
 
   const cf = req.cf || {};
   const ts = Date.now();
-  const { day, hour } = localParts(ts, env.TIMEZONE);
+  const { day, hour } = localParts(ts, env.TIMEZONE || DEFAULT_TZ);
   const { browser, os, device } = parseUA(ua);
   let ownHost = '';
   try { ownHost = new URL(req.headers.get('Origin') || '').hostname; } catch {}
@@ -192,7 +194,7 @@ async function stats(env, url) {
   return {
     range_days: days,
     generated_at: new Date().toISOString(),
-    timezone: env.TIMEZONE || 'UTC',
+    timezone: env.TIMEZONE || DEFAULT_TZ,
     totals: {
       pageviews, visitors, sessions: t.sessions || 0, clicks,
       clickers: t.clickers || 0,
