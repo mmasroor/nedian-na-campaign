@@ -1,2 +1,2 @@
-// Address of the stats Worker (set after the first deploy)
-window.STATS_API = '__STATS_API__';
+// Address of the stats Worker
+window.STATS_API = 'https://masroor-stats.mmasroor.workers.dev';

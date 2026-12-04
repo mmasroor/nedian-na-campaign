@@ -15,6 +15,8 @@ To update the flyer: replace `flyer.png` / `flyer.jpg` and commit.
 - `stats.html` – private dashboard (password = `STATS_KEY`), not linked from the site, `noindex`.
 - `config.js` – Worker address, written automatically by `.github/workflows/deploy-stats.yml`.
 
-Deploy needs three repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STATS_KEY`.
+Hosting: Cloudflare Worker `masroor-stats` (https://masroor-stats.mmasroor.workers.dev) with D1 database `masroor_stats`, bound as `DB`.
+Stats password: Worker secret `STATS_KEY` (Worker > Settings > Variables and secrets).
+To update the Worker: paste `worker/src/index.js` into the Cloudflare editor and deploy.
 Track a new button: add `data-track="click-something"` to it.
 Track where a shared link came from: add `?utm_source=whatsapp&utm_campaign=chairman-2027`.
