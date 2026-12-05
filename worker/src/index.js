@@ -18,16 +18,25 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const headers = corsHeaders(req, env);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (req.method === 'OPTIONS') return empty(204, headers);
+    const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
 
     try {
       if (url.pathname === '/t' && req.method === 'POST') {
         const body = await req.text();
-        ctx.waitUntil(record(req, env, body).catch(() => {}));
-        return new Response(null, { status: 204, headers });
+        // Only accept events sent by browsers on our own sites, and drop floods
+        if (isAllowedOrigin(req, env) && !flooded(ip)) ctx.waitUntil(record(req, env, body).catch(() => {}));
+        return empty(204, headers);
       }
       if (url.pathname === '/stats' && req.method === 'GET') {
-        if (!authorized(req, env)) return json({ error: 'unauthorized' }, 401, headers);
+        await ensureAuthTable(env);
+        const h = await ipHash(ip, env);
+        if (await lockedOut(env, h)) return json({ error: 'too many attempts, try again in 15 minutes' }, 429, { ...headers, 'Retry-After': '900' });
+        if (!authorized(req, env)) {
+          await recordFail(env, h);
+          await new Promise(r => setTimeout(r, 800));   // slow down guessing
+          return json({ error: 'unauthorized' }, 401, headers);
+        }
         return json(await stats(env, url), 200, { ...headers, 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/health') return json({ ok: true }, 200, headers);
@@ -39,8 +48,52 @@ export default {
 };
 
 // ---------- helpers ----------
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+};
 function json(obj, status, headers) {
-  return new Response(JSON.stringify(obj), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), { status, headers: { ...headers, ...SECURITY_HEADERS, 'Content-Type': 'application/json' } });
+}
+function empty(status, headers) {
+  return new Response(null, { status, headers: { ...headers, ...SECURITY_HEADERS } });
+}
+function isAllowedOrigin(req, env) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).split(',').map(s => s.trim()).filter(Boolean);
+  return allowed.includes(origin) || /^https:\/\/([a-z0-9-]+\.)?masroor\.info$/.test(origin);
+}
+
+// ---------- abuse protection ----------
+// Event flood limit (per client IP, per Worker instance): 120 events / minute
+const floods = new Map();
+function flooded(ip) {
+  const now = Date.now(), w = floods.get(ip);
+  if (!w || now - w.t > 60000) { floods.set(ip, { t: now, n: 1 }); if (floods.size > 5000) floods.clear(); return false; }
+  return ++w.n > 120;
+}
+// Password guessing: 5 wrong attempts per IP in 15 minutes -> locked out for 15 minutes (stored in D1, IPs are hashed)
+const LOCK_WINDOW = 15 * 60 * 1000, MAX_FAILS = 5;
+async function ipHash(ip, env) {
+  const data = new TextEncoder().encode('masroor-stats:' + ip + ':' + (env.STATS_KEY || '').length);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(buf)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function ensureAuthTable(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS auth_fail (ip TEXT NOT NULL, ts INTEGER NOT NULL)').run();
+}
+async function lockedOut(env, h) {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_fail WHERE ip = ? AND ts > ?').bind(h, Date.now() - LOCK_WINDOW).first();
+  return (r?.n || 0) >= MAX_FAILS;
+}
+async function recordFail(env, h) {
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO auth_fail (ip, ts) VALUES (?, ?)').bind(h, Date.now()),
+    env.DB.prepare('DELETE FROM auth_fail WHERE ts < ?').bind(Date.now() - 24 * 3600 * 1000),
+  ]);
 }
 
 function corsHeaders(req, env) {
